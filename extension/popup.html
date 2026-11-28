@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Kaptein Kode</title><link rel="stylesheet" href="popup.css"></head>
+<body>
+  <header><span class="flag" aria-hidden="true">⚑</span><div><p class="eyebrow">YOUR FREE LOOT LOOKOUT</p><h1>Kaptein Kode<span>.</span></h1></div><span class="tag">ALPHA</span></header>
+  <main>
+    <section class="hero" aria-labelledby="headline"><span id="status" class="status">Ready to scout</span><h2 id="headline">Leave no free loot behind.</h2><p id="message" role="status" aria-live="polite">Sign in to Fortnite, set your token expiry, then scout the shop.</p></section>
+    <section class="stats" aria-label="Verified haul for the current account"><div><strong id="offers">0</strong><span>offers claimed</span></div><div><strong id="items">0</strong><span id="items-label">distinct items</span></div><div><strong>0</strong><span>V-Bucks allowed</span></div></section>
+    <p id="progress" class="hint">Your haul stays on this device.</p>
+    <div class="actions"><button id="scout" class="secondary">Scout only</button><button id="claim" class="primary">Plunder free loot <span aria-hidden="true">↗</span></button></div>
+    <p class="hint">Uses a muted background tab. Shop agreements and other confirmations need you.</p>
+    <div class="recovery"><button id="open" class="link">Open working tab</button><button id="resume" class="link">Resume</button><button id="stop" class="link danger">Stop</button></div>
+    <details id="settings"><summary>Token & daily lookout</summary><form id="settings-form">
+      <label for="expires">Token expires <span class="hint">Your computer’s local time</span></label><input type="datetime-local" id="expires" required>
+      <p class="hint">Copy the active expiry shown by Fortnite. This must match before any claim.</p>
+      <label class="check"><input type="checkbox" id="daily"> Check daily while this token is active</label>
+      <label for="time">Daily time <span id="timezone" class="hint"></span></label><input type="time" id="time" value="07:00" required>
+      <label class="check"><input type="checkbox" id="auto"> Allow daily runs to claim FREE offers</label>
+      <p class="hint">Otherwise daily runs scout only. Chrome must be running; sleeping computers check after waking.</p>
+      <button type="submit" class="secondary">Save settings</button>
+    </form></details>
+    <p id="error" role="alert" hidden></p>
+  </main>
+  <footer><button id="export" class="link">Export haul</button><span>No coins. No cargo lost.</span></footer>
+  <script src="popup.js" type="module"></script>
+</body></html>

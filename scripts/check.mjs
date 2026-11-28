@@ -1,0 +1,10 @@
+import {readFile,readdir} from 'node:fs/promises';
+import {execFileSync} from 'node:child_process';
+import assert from 'node:assert/strict';
+const manifest=JSON.parse(await readFile('extension/manifest.json','utf8'));
+assert.equal(manifest.manifest_version,3);
+assert.deepEqual(manifest.permissions,['storage','alarms']);
+assert.deepEqual(manifest.host_permissions,['https://www.fortnite.com/item-shop*']);
+for(const file of await readdir('extension'))if(file.endsWith('.js'))execFileSync(process.execPath,['--check',`extension/${file}`]);
+for(const file of ['background.js','popup.html','popup.css','popup.js',...manifest.content_scripts[0].js])await readFile(`extension/${file}`);
+console.log('Manifest, file references, permissions and JavaScript syntax verified.');

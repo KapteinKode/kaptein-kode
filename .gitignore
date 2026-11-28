@@ -1,0 +1,16 @@
+# Personal haul history already lives beside this source tree. Never publish it.
+/*.json
+!/package.json
+!/package-lock.json
+/*.txt
+/*.jpg
+/*.png
+/*.zip
+.env*
+!.env.example
+.kaptein-kode/
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
