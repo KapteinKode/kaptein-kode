@@ -36,7 +36,7 @@
     if (s.sidekickCopies !== 0 && s.sidekick) return {action:'skip', reason:'Sidekick ownership is unknown or already owned'};
     return {action:'claim', reason:'Verified FREE'};
   }
-  function summarize(ledger, account) {
+  function summarize(ledger, account, run) {
     const claims = ledger.filter(x => x.account === account && x.status === 'claimed');
     const offers = new Map(claims.map(x => [x.url, x]));
     const items = new Map();
@@ -45,7 +45,9 @@
       if (!x.itemizationComplete) incomplete++;
       for (const item of x.items || []) if (itemURL(item.url) && !item.url.includes('/offers/')) items.set(item.url, item);
     }
-    return {offers:offers.size, items:items.size, incomplete, spent:0};
+    // Measured over the current run: V-Bucks at its first reading minus the latest reading. null = unknown.
+    const spent = Number.isFinite(run?.balance) && Number.isFinite(run?.lastBalance) ? run.balance - run.lastBalance : null;
+    return {offers:offers.size, items:items.size, incomplete, spent};
   }
   function nextDaily(time, now = new Date()) {
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw Error('Choose a valid daily time.');

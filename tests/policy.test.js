@@ -25,7 +25,9 @@ test('only canonical official shop detail URLs are accepted',()=>{
 test('counts distinct items, never offer containers or preexisting skips',()=>{
   const a={url:P.SHOP+'/outfits/a',name:'A'},b={url:P.SHOP+'/jam-tracks/b',name:'B'};
   const ledger=[{url:P.SHOP+'/offers/bundle',account:'one',status:'claimed',items:[a,b],itemizationComplete:true},{url:P.SHOP+'/outfits/a',account:'one',status:'claimed',items:[a],itemizationComplete:true},{url:P.SHOP+'/offers/unknown',account:'one',status:'claimed',items:[],itemizationComplete:false},{url:P.SHOP+'/outfits/z',account:'two',status:'claimed',items:[{url:P.SHOP+'/outfits/z'}],itemizationComplete:true}];
-  assert.deepEqual(P.summarize(ledger,'one'),{offers:3,items:2,incomplete:1,spent:0});
+  assert.deepEqual(P.summarize(ledger,'one'),{offers:3,items:2,incomplete:1,spent:null});
+  assert.equal(P.summarize(ledger,'one',{balance:200,lastBalance:200}).spent,0);
+  assert.equal(P.summarize(ledger,'one',{balance:200,lastBalance:150}).spent,50);
   assert.deepEqual(P.summarize([...ledger,ledger[0]],'one'),P.summarize(ledger,'one'));
 });
 test('daily time uses next local calendar occurrence',()=>{
