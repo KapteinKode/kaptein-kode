@@ -7,10 +7,11 @@
       const snapshot = S.read(document, location.href);
       const eligible = P.eligibility(snapshot, message.expiresAt);
       // The last guard runs synchronously with the click, against fresh visible UI.
-      if (location.href !== message.url || snapshot.account !== message.account || snapshot.balance !== message.balance || eligible.action !== 'claim') {
+      const target = S.purchaseTarget(document);
+      if (location.href !== message.url || snapshot.account !== message.account || snapshot.balance !== message.balance || eligible.action !== 'claim' || !target) {
         respond({ok:false,reason:'The page changed before the click. Recheck required.'}); return;
       }
-      S.exactButton(document,'Purchase').click();
+      target.click();
       respond({ok:true});
     } else if (message.type === 'CLEAR_FILTERS') {
       S.exactButton(document,'Clear Filters')?.click(); respond({ok:true});
@@ -23,7 +24,7 @@
       const snapshot = S.read(document, location.href);
       const signature = JSON.stringify(snapshot);
       if (signature !== lastSignature) { lastSignature = signature; stableSince = Date.now(); }
-      if (Date.now() - stableSince >= 2000) await chrome.runtime.sendMessage({type:'SNAPSHOT',snapshot});
+      if (Date.now() - stableSince >= 2000) await chrome.runtime.sendMessage({type:'SNAPSHOT',snapshot,loadedAt:performance.timeOrigin});
     } catch { /* Extension reloaded or worker unavailable; next heartbeat retries. */ }
     finally { checking = false; }
   }

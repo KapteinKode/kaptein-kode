@@ -43,7 +43,7 @@ async function advance(app) {
   if (!r.tracksScanned) { r.phase='tracks';await navigate(app,P.TRACKS);return; }
   if (!r.shopVerified) { r.phase='verify-shop';await navigate(app,P.SHOP);return; }
   if (!r.tracksVerified) { r.phase='verify-tracks';await navigate(app,P.TRACKS);return; }
-  const unknown = r.results.filter(x=>x.status==='unknown').length;
+  const unknown = r.results.filter(x=>['unknown','unverified'].includes(x.status)).length;
   const free = r.results.filter(x=>x.status==='free').length;
   r.status = unknown ? 'partial' : (r.mode==='scout' ? 'scouted' : 'complete');
   r.reason = unknown ? `${unknown} offers could not be verified. Review the exported log.` : r.mode==='scout' ? `${free} free offers found. No purchases made.` : 'All discovered free offers checked. Haul saved.';
@@ -56,7 +56,7 @@ function enqueue(run, links) {
   candidates.sort((a,b)=>Number(!a.url.includes('/offers/'))-Number(!b.url.includes('/offers/')));
   for (const item of candidates) if (!run.seen.includes(item.url)) {run.seen.push(item.url);run.queue.push(item.url);}
 }
-async function snapshot(app, s, sender) {
+async function snapshot(app, s, sender, loadedAt) {
   const r = app.run;
   if (!r || sender.tab?.id !== r.tabId || sender.frameId !== 0 || r.status!=='running') return;
   if (sender.url !== s.url || s.url !== r.expected) {await pause(app,'The working tab changed pages. Restore it, then resume.');return;}
@@ -67,23 +67,41 @@ async function snapshot(app, s, sender) {
   if (r.account && r.account !== s.account) {await pause(app,'The signed-in account changed. Stop this run and start another for this account.');return;}
   r.account ||= s.account;
   if (!Number.isFinite(s.balance)) {await pause(app,'Could not read your V-Bucks balance.');return;}
+  r.lastBalance = s.balance;
   if (r.balance !== null && r.balance !== s.balance) {await pause(app,'Your V-Bucks balance changed. Review the shop before continuing.');return;}
   r.balance = s.balance;
   if (s.dialog) {await pause(app,'The shop needs your confirmation. Open the shop, review it yourself, then resume.');return;}
   if (r.pending) {
     if (s.owned && s.url===r.pending.url) {
+      // Reload once and require a fresh page (and so a fresh balance reading) before recording the claim.
+      if (!r.pending.reloadedAt) {
+        r.pending.reloadedAt = Date.now(); r.pageSince = Date.now(); await save(app);
+        try { await chrome.tabs.reload(r.tabId); } catch { await pause(app,'The working shop tab was closed. Start a fresh run to recheck ownership.'); }
+        return;
+      }
+      if (!(loadedAt >= r.pending.reloadedAt)) {await save(app);return;}
       const entry = {...r.pending,status:'claimed',verifiedAt:new Date().toISOString(),account:r.account,runId:r.id,spent:0};
       if (!app.ledger.some(x=>x.account===entry.account && x.url===entry.url && x.status==='claimed')) app.ledger.push(entry);
       r.results.push({url:s.url,status:'claimed',title:s.title});r.pending=null;
       await save(app);await advance(app);return;
     }
-    if (Date.now()-r.pending.clickedAt > 30000) {await pause(app,'Purchase outcome is not verified. Check ownership in the shop; no automatic retry was sent.');return;}
+    if (Date.now()-Math.max(r.pending.clickedAt, r.pending.resumedAt || 0, r.pending.reloadedAt || 0) > 30000) {
+      if (r.pending.resumedAt) {
+        // Rechecked once after Resume and still not owned: record it as unverified and move on. Never click again.
+        r.results.push({url:r.pending.url,title:r.pending.title,status:'unverified',reason:'Ownership was not confirmed after resuming. No retry was sent.'});
+        r.pending = null; await save(app); await advance(app); return;
+      }
+      await pause(app,'Purchase outcome is not verified. Check ownership in the shop, then resume: it is rechecked once and never retried.');return;
+    }
     await save(app);return;
   }
   if (['shop','tracks','verify-shop','verify-tracks'].includes(r.phase)) {
     if (s.loading || !s.title || !s.links.length) {await save(app);return;}
     if (s.clearFilters) {
-      await chrome.tabs.sendMessage(r.tabId,{type:'CLEAR_FILTERS'});await save(app);return;
+      // Try once per page. If filters stay on, scan what is shown and mark the run partial.
+      const key = `${r.phase}|${r.expected}`;
+      if (r.filtersClearedOn !== key) {r.filtersClearedOn = key;await save(app);await chrome.tabs.sendMessage(r.tabId,{type:'CLEAR_FILTERS'});return;}
+      r.results.push({url:r.expected,title:s.title,status:'unknown',reason:'Shop filters stayed on after one attempt to clear them; coverage may be incomplete.'});
     }
     enqueue(r,s.links);
     if (r.phase==='tracks') r.tracksScanned=true;
@@ -107,10 +125,10 @@ async function snapshot(app, s, sender) {
 }
 async function command(message, sender) {
   const app = await load();
-  if (message.type==='SNAPSHOT') {await snapshot(app,message.snapshot,sender);return {ok:true};}
+  if (message.type==='SNAPSHOT') {await snapshot(app,message.snapshot,sender,message.loadedAt);return {ok:true};}
   // Only the extension popup may control runs/settings. Website messages cannot start purchases.
   if (sender.tab || sender.url !== chrome.runtime.getURL('popup.html')) throw Error('Untrusted control source.');
-  if (message.type==='GET') return {ok:true,app,summary:P.summarize(app.ledger,app.run?.account)};
+  if (message.type==='GET') return {ok:true,app,summary:P.summarize(app.ledger,app.run?.account,app.run)};
   if (message.type==='SETTINGS') {
     if (app.run?.status==='running') throw Error('Stop the run before changing settings.');
     const s=message.settings;
@@ -125,14 +143,16 @@ async function command(message, sender) {
     if(app.run) {app.run.status='stopped';app.run.reason='Stopped. A purchase already submitted may still complete.';await save(app);await badge(app);await chrome.alarms.clear('watchdog');}
   } else if (message.type==='RESUME') {
     if (!app.run || !['paused','stopped'].includes(app.run.status)) throw Error('No paused run to resume.');
-    app.run.status='running';app.run.lastSeen=Date.now();app.run.pageSince=Date.now();await save(app);await badge(app);
+    app.run.status='running';app.run.lastSeen=Date.now();app.run.pageSince=Date.now();
+    if (app.run.pending) app.run.pending.resumedAt=Date.now();
+    await save(app);await badge(app);
     await chrome.alarms.create('watchdog',{periodInMinutes:1});
   } else if (message.type==='OPEN') {
     if(app.run) {const tab=await chrome.tabs.update(app.run.tabId,{active:true});await chrome.windows.update(tab.windowId,{focused:true});}
   } else if (message.type==='EXPORT') {
     const clean = app.ledger.filter(x=>x.account===app.run?.account).map(({account,...x})=>x);
     const {account, ...run} = app.run || {};
-    return {ok:true,data:{version:1,exportedAt:new Date().toISOString(),summary:P.summarize(app.ledger,app.run?.account),ledger:clean,run}};
+    return {ok:true,data:{version:1,exportedAt:new Date().toISOString(),summary:P.summarize(app.ledger,app.run?.account,app.run),ledger:clean,run}};
   } else throw Error('Unknown command.');
   return {ok:true};
 }
