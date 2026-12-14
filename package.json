@@ -10,5 +10,5 @@
     "package": "python scripts/package.py"
   },
   "engines": { "node": ">=22" },
-  "devDependencies": { "linkedom": "0.18.12" }
+  "devDependencies": { "linkedom": "0.18.15" }
 }
