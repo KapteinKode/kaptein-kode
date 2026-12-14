@@ -29,3 +29,7 @@ This is an unpacked alpha for review and testing. It has no Chrome Web Store lis
 - Manifest permissions, referenced files and JavaScript syntax checked.
 - Local Chrome popup preview exercised expiry entry, settings save, opening/closing settings and a synthetic Scout result. The preview explicitly labels its synthetic data.
 - Actual extension installation, service-worker suspension in Chrome, and live checkout remain untested. Start with Scout only.
+
+## Security dependency verification — 14 December 2026
+
+Updated the test DOM dependency. All 14 fixture tests and the manifest, file-reference, permission and syntax checks passed. The extension ZIP contained the eight expected extension files. npm reported zero advisories. Live checkout and installed-extension testing remain pending.

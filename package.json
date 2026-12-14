@@ -9,6 +9,10 @@
     "check": "node scripts/check.mjs",
     "package": "python scripts/package.py"
   },
-  "engines": { "node": ">=22" },
-  "devDependencies": { "linkedom": "0.18.12" }
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "linkedom": "0.18.15"
+  }
 }
